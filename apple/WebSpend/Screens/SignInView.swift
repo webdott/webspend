@@ -6,10 +6,8 @@ struct SignInView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var email = ""
-    @State private var showServer = false
 
     var body: some View {
-        @Bindable var store = store
         ScrollView {
             VStack(spacing: 28) {
                 Spacer(minLength: 40)
@@ -68,45 +66,11 @@ struct SignInView: View {
                     Button("Try the demo") { store.startDemo() }
                         .buttonStyle(SecondaryButtonStyle())
 
-                    DisclosureGroup(isExpanded: $showServer) {
-                        HStack(spacing: 8) {
-                            TextField("http://localhost:8787", text: $store.serverURLString)
-                                .textFieldStyle(.plain)
-                                .font(.wsMono(13, .regular))
-                                .autocorrectionDisabled()
-                                #if os(iOS)
-                                .keyboardType(.URL)
-                                .textInputAutocapitalization(.never)
-                                #endif
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 10)
-                                .background(WS.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .onSubmit { applyServer() }
-                            Button("Use") { applyServer() }
-                                .buttonStyle(SecondaryButtonStyle())
-                                .frame(width: 72)
-                        }
-                        .padding(.top, 8)
-                        if let metaError = store.metaError {
-                            Text("Could not reach the server: \(metaError)")
-                                .font(.ws(12)).foregroundStyle(WS.muted)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 6)
-                        } else if let meta = store.meta {
-                            Text("Connected · WebSpend \(meta.version)")
-                                .font(.ws(12)).foregroundStyle(WS.muted)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 6)
-                        }
-                    } label: {
-                        HStack {
-                            Text("Server").font(.ws(13, .semibold)).foregroundStyle(WS.ink)
-                            Spacer()
-                            Text(store.serverURLString).font(.wsMono(12, .regular)).foregroundStyle(WS.muted).lineLimit(1)
-                        }
+                    if let metaError = store.metaError {
+                        Text("Could not reach WebSpend: \(metaError)")
+                            .font(.ws(12)).foregroundStyle(WS.muted)
+                            .multilineTextAlignment(.center)
                     }
-                    .tint(WS.muted)
-                    .wsCard()
 
                     if let error = store.signInError {
                         Text(error)
@@ -134,14 +98,8 @@ struct SignInView: View {
         .task { if store.meta == nil { await store.loadMeta() } }
     }
 
-    private func applyServer() {
-        if store.applyServerURL() {
-            Task { await store.loadMeta() }
-        }
-    }
-
     private func signInWithGoogle() async {
-        guard store.applyServerURL(), let url = store.googleSignInURL else { return }
+        guard let url = store.googleSignInURL else { return }
         store.isSigningIn = true
         defer { store.isSigningIn = false }
         do {

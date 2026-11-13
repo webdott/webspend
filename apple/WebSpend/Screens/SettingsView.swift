@@ -173,7 +173,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Server").font(.ws(13)).foregroundStyle(WS.muted)
                     Spacer()
-                    Text(store.isDemo ? "Demo (no server)" : store.serverURLString).font(.wsMono(12, .regular)).foregroundStyle(WS.muted).lineLimit(1)
+                    Text(store.isDemo ? "Demo (no server)" : AppStore.server.absoluteString).font(.wsMono(12, .regular)).foregroundStyle(WS.muted).lineLimit(1)
                 }
                 Hairline()
                 Button("Sign out") { Task { await store.signOut() } }

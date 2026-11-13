@@ -198,11 +198,13 @@ import Testing
     /// The test runner has no team, like an ad-hoc build of the app: the app-scoped keychain
     /// refuses it without a password prompt, and the token still round-trips through the fallback.
     @Test func sessionTokenSurvivesWithoutAKeychainEntitlement() throws {
-        defer { SessionStorage.deleteToken() }
-        try SessionStorage.saveToken("token-123")
-        #expect(SessionStorage.loadToken() == "token-123")
-        SessionStorage.deleteToken()
-        #expect(SessionStorage.loadToken() == nil)
+        let server = SessionStorage.localServerURL
+        defer { SessionStorage.deleteToken(server: server) }
+        try SessionStorage.saveToken("token-123", server: server)
+        #expect(SessionStorage.loadToken(server: server) == "token-123")
+        #expect(SessionStorage.loadToken(server: SessionStorage.productionServerURL) == nil)
+        SessionStorage.deleteToken(server: server)
+        #expect(SessionStorage.loadToken(server: server) == nil)
     }
     #endif
 

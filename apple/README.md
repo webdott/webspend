@@ -87,11 +87,13 @@ On first launch the sign-in screen offers:
   `--demo` argument (scheme argument, or `open "WebSpend Mac.app" --args --demo`) skips sign-in
   and opens the demo directly.
 
-## Point at a server
+## Which server
 
-The server address lives in `UserDefaults` and defaults to `http://localhost:8787`. Change it in
-the **Server** disclosure on the sign-in screen (it is also shown under Settings). Plain `http`
-to localhost is allowed through `NSAllowsLocalNetworking`; any other host must use `https`.
+The server is fixed by the build configuration: Release builds (the DMG, the .ipa and
+`scripts/install-iphone.sh`) use `https://webspend.onrender.com`, and Debug builds (Run in Xcode)
+use `http://localhost:8787`. It is shown under Settings. Each server keeps its own sign-in, so a
+Debug build never signs the installed app out. Plain `http` to localhost is allowed through
+`NSAllowsLocalNetworking`.
 
 The Mac app is not sandboxed, so it can reach any host. The simulator shares the Mac's network,
 so `localhost` reaches a server running on the same machine.

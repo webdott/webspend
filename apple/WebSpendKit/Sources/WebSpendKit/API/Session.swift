@@ -2,41 +2,40 @@ import Foundation
 import Security
 
 public enum SessionStorage {
-    public static let defaultServerURL = URL(string: "http://localhost:8787")!
+    public static let productionServerURL = URL(string: "https://webspend.onrender.com")!
+    public static let localServerURL = URL(string: "http://localhost:8787")!
     public static let callbackScheme = "webspend"
-    private static let serverKey = "dev.webdott.webspend.serverURL"
-    private static let tokenAccount = "session-token"
 
-    public static var serverURL: URL {
-        get {
-            if let raw = UserDefaults.standard.string(forKey: serverKey), let url = URL(string: raw) { return url }
-            return defaultServerURL
-        }
-        set { UserDefaults.standard.set(newValue.absoluteString, forKey: serverKey) }
+    /// Each server keeps its own token, so a local build on the same Mac never sends the
+    /// production token to localhost, or signs the installed app out when it is refused.
+    private static func tokenAccount(_ server: URL) -> String {
+        "session-token " + (server.host ?? "") + (server.port.map { ":\($0)" } ?? "")
     }
 
-    public static func loadToken() -> String? {
-        Keychain.read(account: tokenAccount) ?? UserDefaults.standard.string(forKey: fallbackTokenKey)
+    public static func loadToken(server: URL) -> String? {
+        Keychain.read(account: tokenAccount(server)) ?? UserDefaults.standard.string(forKey: fallbackTokenKey(server))
     }
 
     /// Stores the token in the Keychain. An unsigned developer build (no keychain entitlement,
     /// as with `xcodebuild` without a team) cannot write there, so it falls back to UserDefaults;
     /// a signed build never takes that path.
-    public static func saveToken(_ token: String) throws {
+    public static func saveToken(_ token: String, server: URL) throws {
         do {
-            try Keychain.write(token, account: tokenAccount)
-            UserDefaults.standard.removeObject(forKey: fallbackTokenKey)
+            try Keychain.write(token, account: tokenAccount(server))
+            UserDefaults.standard.removeObject(forKey: fallbackTokenKey(server))
         } catch let error as Keychain.KeychainError where error.status == errSecMissingEntitlement {
-            UserDefaults.standard.set(token, forKey: fallbackTokenKey)
+            UserDefaults.standard.set(token, forKey: fallbackTokenKey(server))
         }
     }
 
-    public static func deleteToken() {
-        Keychain.delete(account: tokenAccount)
-        UserDefaults.standard.removeObject(forKey: fallbackTokenKey)
+    public static func deleteToken(server: URL) {
+        Keychain.delete(account: tokenAccount(server))
+        UserDefaults.standard.removeObject(forKey: fallbackTokenKey(server))
     }
 
-    private static let fallbackTokenKey = "dev.webdott.webspend.sessionToken.unsigned"
+    private static func fallbackTokenKey(_ server: URL) -> String {
+        "dev.webdott.webspend.sessionToken.unsigned " + tokenAccount(server)
+    }
 
     public static func googleSignInURL(server: URL, client: String) -> URL? {
         var components = URLComponents(url: server, resolvingAgainstBaseURL: false)

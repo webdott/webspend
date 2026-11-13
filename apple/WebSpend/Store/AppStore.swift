@@ -48,7 +48,6 @@ final class AppStore {
     var user: User?
     var meta: Meta?
     var metaError: String?
-    var serverURLString: String
     var isSigningIn = false
     var signInError: String?
     var toast: String?
@@ -91,10 +90,16 @@ final class AppStore {
     /// Shows the export sheet, started from the month on show.
     var isExporting = false
 
+    /// Builds run from Xcode (Debug) talk to a server on this machine; installed builds (Release)
+    /// talk to the deployed one.
+    #if DEBUG
+    static let server = SessionStorage.localServerURL
+    #else
+    static let server = SessionStorage.productionServerURL
+    #endif
+
     init() {
-        let url = SessionStorage.serverURL
-        serverURLString = url.absoluteString
-        api = APIClient(baseURL: url, token: SessionStorage.loadToken())
+        api = APIClient(baseURL: Self.server, token: SessionStorage.loadToken(server: Self.server))
     }
 
     static func demo() -> AppStore {
@@ -138,7 +143,7 @@ final class AppStore {
             return
         }
         await loadMeta()
-        guard SessionStorage.loadToken() != nil else {
+        guard SessionStorage.loadToken(server: Self.server) != nil else {
             phase = .signedOut
             return
         }
@@ -149,8 +154,8 @@ final class AppStore {
             await refreshAll()
         } catch {
             if (error as? APIClientError)?.isUnauthorized == true {
-                SessionStorage.deleteToken()
-                api = APIClient(baseURL: SessionStorage.serverURL, token: nil)
+                SessionStorage.deleteToken(server: Self.server)
+                api = APIClient(baseURL: Self.server, token: nil)
             } else {
                 signInError = describe(error)
             }
@@ -169,24 +174,8 @@ final class AppStore {
         }
     }
 
-    @discardableResult
-    func applyServerURL() -> Bool {
-        let trimmed = serverURLString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed), let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil else {
-            signInError = "Enter a server address like http://localhost:8787"
-            return false
-        }
-        SessionStorage.serverURL = url
-        serverURLString = url.absoluteString
-        if !isDemo {
-            api = APIClient(baseURL: url, token: SessionStorage.loadToken())
-        }
-        signInError = nil
-        return true
-    }
-
     var googleSignInURL: URL? {
-        SessionStorage.googleSignInURL(server: SessionStorage.serverURL, client: AppStore.clientName)
+        SessionStorage.googleSignInURL(server: Self.server, client: AppStore.clientName)
     }
 
     func handleCallback(_ url: URL) async {
@@ -203,7 +192,6 @@ final class AppStore {
             signInError = "Enter the email address that receives your bank alerts."
             return
         }
-        guard applyServerURL() else { return }
         isSigningIn = true
         defer { isSigningIn = false }
         do {
@@ -216,12 +204,12 @@ final class AppStore {
 
     private func completeSignIn(token: String, user known: User? = nil) async {
         do {
-            try SessionStorage.saveToken(token)
+            try SessionStorage.saveToken(token, server: Self.server)
         } catch {
             signInError = "Could not store the session: \(error.localizedDescription)"
             return
         }
-        let client = APIClient(baseURL: SessionStorage.serverURL, token: token)
+        let client = APIClient(baseURL: Self.server, token: token)
         api = client
         isDemo = false
         do {
@@ -255,9 +243,9 @@ final class AppStore {
         stopKeepAlive()
         if !isDemo {
             try? await api.logout()
-            SessionStorage.deleteToken()
+            SessionStorage.deleteToken(server: Self.server)
         }
-        api = APIClient(baseURL: SessionStorage.serverURL, token: nil)
+        api = APIClient(baseURL: Self.server, token: nil)
         isDemo = false
         user = nil
         resetData()
