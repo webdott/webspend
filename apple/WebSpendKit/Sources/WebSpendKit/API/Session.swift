@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 public enum SessionStorage {
-    public static let productionServerURL = URL(string: "https://webspend.onrender.com")!
+    public static let productionServerURL = URL(string: "https://spend.webdotuchechukwu.com")!
     public static let localServerURL = URL(string: "http://localhost:8787")!
     public static let callbackScheme = "webspend"
 

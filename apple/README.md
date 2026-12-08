@@ -90,7 +90,7 @@ On first launch the sign-in screen offers:
 ## Which server
 
 The server is fixed by the build configuration: Release builds (the DMG, the .ipa and
-`scripts/install-iphone.sh`) use `https://webspend.onrender.com`, and Debug builds (Run in Xcode)
+`scripts/install-iphone.sh`) use `https://spend.webdotuchechukwu.com`, and Debug builds (Run in Xcode)
 use `http://localhost:8787`. It is shown under Settings. Each server keeps its own sign-in, so a
 Debug build never signs the installed app out. Plain `http` to localhost is allowed through
 `NSAllowsLocalNetworking`.
