@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, isApiError } from '../api/client.ts';
+import { GOOGLE_ACCESS_ENDED } from '@webspend/shared';
+import { api, clearSignedOutReason, isApiError, signedOutReason } from '../api/client.ts';
 import { keys, useMe, useMeta } from '../api/hooks.ts';
 import { Logo } from '../components/Logo.tsx';
 import { LoadingState, Notice, errorMessage } from '../components/ui.tsx';
@@ -23,6 +24,12 @@ export function SignIn() {
           <Logo size={36} />
           WebSpend
         </span>
+        {signedOutReason() === GOOGLE_ACCESS_ENDED ? (
+          <Notice kind="error">
+            Google stopped letting WebSpend read your inbox, so you were signed out. Sign in again
+            and tick the Gmail permission to keep logging your alerts.
+          </Notice>
+        ) : null}
         <p style={{ margin: 0, fontSize: 17 }}>
           A spending tracker that logs your transactions by reading your bank alert emails as they
           arrive.
@@ -32,6 +39,7 @@ export function SignIn() {
           href="/auth/google?client=web"
           onClick={(e) => {
             e.preventDefault();
+            clearSignedOutReason();
             window.location.assign('/auth/google?client=web');
           }}
         >
@@ -64,6 +72,7 @@ function DevSignIn() {
     setError(null);
     try {
       const res = await api.devSignIn({ email: email.trim() });
+      clearSignedOutReason();
       qc.setQueryData(keys.me, { user: res.user });
     } catch (err) {
       setError(errorMessage(err));

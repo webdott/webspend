@@ -40,6 +40,7 @@ import type {
   ExportQuery,
   PollInboxResponse,
 } from '@webspend/shared';
+import { GOOGLE_ACCESS_ENDED } from '@webspend/shared';
 
 export const MOCK = import.meta.env.VITE_MOCK === '1';
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
@@ -95,6 +96,7 @@ async function request<T>(method: Method, path: string, body?: unknown, query?: 
   }
   if (!res.ok) {
     const err = (json as { error?: { code?: string; message?: string } } | null)?.error;
+    if (res.status === 401 && err?.code === GOOGLE_ACCESS_ENDED) rememberSignedOutReason(err.code);
     throw new ApiError(
       res.status,
       err?.code ?? `http_${res.status}`,
@@ -102,6 +104,34 @@ async function request<T>(method: Method, path: string, body?: unknown, query?: 
     );
   }
   return json as T;
+}
+
+// The server says why it ended a session only once, so the reason is kept until the sign-in page
+// has shown it and the user has started signing in again.
+const SIGNED_OUT_KEY = 'webspend.signedOutReason';
+
+function rememberSignedOutReason(code: string): void {
+  try {
+    sessionStorage.setItem(SIGNED_OUT_KEY, code);
+  } catch {
+    // Storage blocked: the sign-in page just shows without the reason.
+  }
+}
+
+export function signedOutReason(): string | null {
+  try {
+    return sessionStorage.getItem(SIGNED_OUT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearSignedOutReason(): void {
+  try {
+    sessionStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    // Nothing to clear.
+  }
 }
 
 export type TransactionsQuery = {
