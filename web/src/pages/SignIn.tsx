@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GOOGLE_ACCESS_ENDED } from '@webspend/shared';
 import { api, clearSignedOutReason, isApiError, signedOutReason } from '../api/client.ts';
@@ -55,6 +55,10 @@ export function SignIn() {
         ) : meta.data?.devAuth ? (
           <DevSignIn />
         ) : null}
+        <nav className="legal__links small">
+          <Link to="/privacy">Privacy policy</Link>
+          <Link to="/terms">Terms of service</Link>
+        </nav>
       </div>
     </div>
   );

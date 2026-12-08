@@ -1322,6 +1322,52 @@ details.dev summary {
   color: var(--muted);
 }
 
+/* ---------------------------------------------------------------- legal */
+.legal {
+  min-height: 100dvh;
+  padding: 48px var(--gutter) 64px;
+}
+.legal__body {
+  max-width: 680px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+.legal__body .wordmark {
+  font-size: 18px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.legal__body h1 {
+  margin: 32px 0 4px;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+.legal__body h2 {
+  margin: 32px 0 8px;
+  font-size: 18px;
+}
+.legal__body ul {
+  padding-left: 20px;
+}
+.legal__body li + li {
+  margin-top: 8px;
+}
+.legal__body a {
+  color: var(--accent-text);
+}
+.legal__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 40px;
+}
+.signin__card .legal__links {
+  margin-top: 0;
+}
+.legal__links a {
+  color: var(--muted);
+}
+
 /* ---------------------------------------------------------------- import */
 .dropzone {
   border: 1px dashed var(--line);

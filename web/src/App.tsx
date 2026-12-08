@@ -8,11 +8,14 @@ import { Categories } from './pages/Categories.tsx';
 import { Import } from './pages/Import.tsx';
 import { Accounts } from './pages/Accounts.tsx';
 import { Settings } from './pages/Settings.tsx';
+import { Privacy, Terms } from './pages/Legal.tsx';
 
 export function App() {
   return (
     <Routes>
       <Route path="/signin" element={<SignIn />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
       <Route element={<Shell />}>
         <Route index element={<Summary />} />
         <Route path="/transactions" element={<Transactions />} />
