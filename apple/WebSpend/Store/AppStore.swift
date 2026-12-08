@@ -156,6 +156,7 @@ final class AppStore {
             if (error as? APIClientError)?.isUnauthorized == true {
                 SessionStorage.deleteToken(server: Self.server)
                 api = APIClient(baseURL: Self.server, token: nil)
+                if case .googleAccessEnded = error as? APIClientError { signInError = describe(error) }
             } else {
                 signInError = describe(error)
             }
@@ -294,8 +295,8 @@ final class AppStore {
             latest = .loaded(loadedLatest.transactions)
         } catch {
             guard month == self.month else { return }
-            summary = .failed(describe(error))
-            latest = .failed(describe(error))
+            summary = .failed(report(error))
+            latest = .failed(report(error))
         }
     }
 
@@ -368,7 +369,7 @@ final class AppStore {
             hasMoreTransactions = page.hasMore
         } catch {
             guard query == transactionQuery else { return }
-            transactions = .failed(describe(error))
+            transactions = .failed(report(error))
         }
     }
 
@@ -384,7 +385,7 @@ final class AppStore {
             transactions = .loaded(current + page.transactions)
             hasMoreTransactions = page.hasMore
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -393,7 +394,7 @@ final class AppStore {
         do {
             categories = .loaded(try await api.categories())
         } catch {
-            categories = .failed(describe(error))
+            categories = .failed(report(error))
         }
     }
 
@@ -402,7 +403,7 @@ final class AppStore {
         do {
             accounts = .loaded(try await api.accounts())
         } catch {
-            accounts = .failed(describe(error))
+            accounts = .failed(report(error))
         }
     }
 
@@ -411,7 +412,7 @@ final class AppStore {
         do {
             failedAlerts = .loaded(try await api.failedAlerts())
         } catch {
-            failedAlerts = .failed(describe(error))
+            failedAlerts = .failed(report(error))
         }
     }
 
@@ -431,7 +432,7 @@ final class AppStore {
                 _ = await (a, b, c)
             }
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -508,7 +509,7 @@ final class AppStore {
             _ = try await api.createCategory(name: name)
             await loadCategories()
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -518,7 +519,7 @@ final class AppStore {
             await loadCategories()
             await loadTransactions()
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -529,7 +530,7 @@ final class AppStore {
             await loadTransactions()
             await loadSummary()
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -542,7 +543,7 @@ final class AppStore {
                 await loadSummary()
             }
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -561,7 +562,7 @@ final class AppStore {
             await loadAccounts()
             await loadSummary()
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -570,7 +571,7 @@ final class AppStore {
             _ = try await api.createAccount(request)
             await loadAccounts()
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -581,7 +582,7 @@ final class AppStore {
             await loadTransactions()
             await loadSummary()
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -590,7 +591,7 @@ final class AppStore {
             try await api.deleteAccount(id: id)
             await loadAccounts()
         } catch {
-            toast = describe(error)
+            toast = report(error)
         }
     }
 
@@ -640,7 +641,25 @@ final class AppStore {
         _ = try? await api.meta()
     }
 
-    func describe(_ error: Error) -> String {
+    /// The message to show for a failed request. A signed-out answer also takes the app back to
+    /// the sign-in screen, since every request after it would fail the same way.
+    func report(_ error: Error) -> String {
+        if (error as? APIClientError)?.isUnauthorized == true { endSession(error) }
+        return describe(error)
+    }
+
+    private func endSession(_ error: Error) {
+        guard phase == .signedIn, !isDemo else { return }
+        stopKeepAlive()
+        SessionStorage.deleteToken(server: Self.server)
+        api = APIClient(baseURL: Self.server, token: nil)
+        user = nil
+        resetData()
+        phase = .signedOut
+        signInError = describe(error)
+    }
+
+    private func describe(_ error: Error) -> String {
         if let apiError = error as? APIClientError { return apiError.errorDescription ?? "Unknown error" }
         if let localized = error as? LocalizedError, let text = localized.errorDescription { return text }
         return error.localizedDescription

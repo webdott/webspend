@@ -118,7 +118,7 @@ struct AddTransactionSheet: View {
             UserDefaults.standard.set(used, forKey: Self.lastAccountKey)
             dismiss()
         } catch {
-            problem = store.describe(error)
+            problem = store.report(error)
         }
     }
 }

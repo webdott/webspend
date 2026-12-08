@@ -4,6 +4,8 @@ public enum APIClientError: Error, LocalizedError, Sendable {
     case api(code: String, message: String, status: Int)
     case http(status: Int)
     case unauthorized
+    /// The server signed the user out because Google stopped letting it read the inbox.
+    case googleAccessEnded
     case invalidURL
     case transport(String)
     case decoding(String)
@@ -13,6 +15,7 @@ public enum APIClientError: Error, LocalizedError, Sendable {
         case let .api(_, message, _): message
         case let .http(status): "The server answered with status \(status)."
         case .unauthorized: "Your session has expired. Sign in again."
+        case .googleAccessEnded: "Google stopped letting WebSpend read your inbox, so you were signed out. Sign in again and tick the Gmail permission to keep logging your alerts."
         case .invalidURL: "The server address is not a valid URL."
         case let .transport(message): message
         case let .decoding(message): "Could not read the server's reply: \(message)"
@@ -21,6 +24,7 @@ public enum APIClientError: Error, LocalizedError, Sendable {
 
     public var isUnauthorized: Bool {
         if case .unauthorized = self { return true }
+        if case .googleAccessEnded = self { return true }
         if case let .api(_, _, status) = self, status == 401 { return true }
         return false
     }
@@ -253,7 +257,9 @@ public actor APIClient: WebSpendAPI {
         guard let http = response as? HTTPURLResponse else { throw APIClientError.transport("Not an HTTP response.") }
         if (200..<300).contains(http.statusCode) { return (data, http) }
         if let apiError = try? decoder.decode(ApiError.self, from: data) {
-            if http.statusCode == 401 { throw APIClientError.unauthorized }
+            if http.statusCode == 401 {
+                throw apiError.error.code == "google_access_ended" ? APIClientError.googleAccessEnded : .unauthorized
+            }
             throw APIClientError.api(code: apiError.error.code, message: apiError.error.message, status: http.statusCode)
         }
         if http.statusCode == 401 { throw APIClientError.unauthorized }

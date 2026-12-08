@@ -152,7 +152,7 @@ struct ExportSheet: View {
             saving = true
             #endif
         } catch {
-            problem = store.describe(error)
+            problem = store.report(error)
         }
     }
 

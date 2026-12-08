@@ -252,7 +252,7 @@ struct ImportView: View {
             mapping = response.suggestedMapping
             preview = .loaded(response)
         } catch {
-            preview = .failed(store.describe(error))
+            preview = .failed(store.report(error))
         }
     }
 
@@ -263,7 +263,7 @@ struct ImportView: View {
             result = try await store.importCommit(ImportCommitRequest(accountId: accountId, format: format, content: content, mapping: mapping))
             commitError = nil
         } catch {
-            commitError = store.describe(error)
+            commitError = store.report(error)
         }
     }
 }

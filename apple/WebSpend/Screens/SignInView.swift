@@ -108,7 +108,7 @@ struct SignInView: View {
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             // The user closed the sheet.
         } catch {
-            store.signInError = store.describe(error)
+            store.signInError = store.report(error)
         }
     }
 }

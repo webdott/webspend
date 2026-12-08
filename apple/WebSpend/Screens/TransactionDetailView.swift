@@ -254,7 +254,7 @@ struct TransactionDetailView: View {
             description = transaction.userDescription ?? ""
             error = nil
         } catch {
-            self.error = store.describe(error)
+            self.error = store.report(error)
         }
     }
 
@@ -263,7 +263,7 @@ struct TransactionDetailView: View {
             try await store.deleteTransaction(id: transaction.id)
             dismiss()
         } catch {
-            self.error = store.describe(error)
+            self.error = store.report(error)
         }
     }
 }
