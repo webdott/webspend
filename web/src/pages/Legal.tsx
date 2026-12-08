@@ -41,8 +41,8 @@ export function Privacy() {
       <p>
         WebSpend is a personal spending tracker. It reads bank alert emails in your Gmail inbox and
         turns them into a list of your transactions. This policy explains what WebSpend collects,
-        why, and what you can do about it. It covers the website at webspend.onrender.com and the
-        WebSpend apps for iPhone and Mac.
+        why, and what you can do about it. It covers the website at spend.webdotuchechukwu.com and
+        the WebSpend apps for iPhone and Mac.
       </p>
 
       <h2>What WebSpend collects</h2>
@@ -138,7 +138,7 @@ export function Terms() {
   return (
     <LegalPage title="Terms of service">
       <p>
-        These terms apply when you use WebSpend: the website at webspend.onrender.com and the
+        These terms apply when you use WebSpend: the website at spend.webdotuchechukwu.com and the
         WebSpend apps for iPhone and Mac. By signing in you agree to them. If you do not agree, do
         not use WebSpend.
       </p>
