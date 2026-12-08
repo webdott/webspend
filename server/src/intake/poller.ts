@@ -10,7 +10,8 @@ import { isoOrNull } from '../db/rows.ts';
 import { listPollableUsers } from '../ledger/users.ts';
 import type { RateSource } from '../rates/source.ts';
 import { GmailSource } from './gmail.ts';
-import type { MailboxSource } from './mailbox.ts';
+import { endSessions } from '../auth/sessions.ts';
+import { MailboxAccessEnded, type MailboxSource } from './mailbox.ts';
 import { processAlertEmail, seenMessageIds } from './pipeline.ts';
 
 export type PollerOptions = {
@@ -54,6 +55,10 @@ export async function pollNow(
     const added = await pollUser(db, user, mailboxFor(user.id), options.rateSource ?? null);
     lastPolledAt.set(user.id, Date.now());
     return { polled: true, added };
+  } catch (error) {
+    if (!(error instanceof MailboxAccessEnded)) throw error;
+    await endMailboxAccess(db, user.id, error);
+    return { polled: false, added: 0 };
   } finally {
     inFlight.delete(user.id);
   }
@@ -92,6 +97,10 @@ export async function pollAll(
         [user.id],
       );
     } catch (error) {
+      if (error instanceof MailboxAccessEnded) {
+        await endMailboxAccess(db, user.id, error);
+        continue;
+      }
       const message = error instanceof Error ? error.message : String(error);
       console.error(`poller: ${user.email}: ${message}`);
       await db.query(
@@ -100,6 +109,17 @@ export async function pollAll(
       );
     }
   }
+}
+
+/**
+ * Google will not hand out access to this inbox again until the user signs in, so the stored
+ * grant is dropped and every session is ended rather than leaving them signed in to a ledger that
+ * has quietly stopped filling.
+ */
+async function endMailboxAccess(db: Db, userId: string, error: MailboxAccessEnded): Promise<void> {
+  console.error(`poller: ${userId}: ${error.message}; signing out`);
+  await db.query('delete from mailbox_tokens where user_id = $1', [userId]);
+  await endSessions(db, userId, 'google_access_ended');
 }
 
 /** Reads what is new in one inbox and returns how many transactions that produced. */

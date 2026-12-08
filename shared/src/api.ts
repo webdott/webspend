@@ -11,7 +11,12 @@
  * - Authentication is a bearer token (`Authorization: Bearer <token>`) or the `ws_session`
  *   cookie the web app receives after sign-in. Both are the same session token.
  * - Errors are `{ error: { code: string; message: string } }` with a 4xx or 5xx status.
+ * - A 401 with code `google_access_ended` means the server signed the user out because Google
+ *   stopped letting it read the inbox. It is sent once per session; after that the code is
+ *   `unauthenticated`.
  */
+
+export const GOOGLE_ACCESS_ENDED = 'google_access_ended';
 
 export type Currency = 'NGN' | 'USD' | 'GBP' | 'EUR';
 export const CURRENCIES: readonly Currency[] = ['NGN', 'USD', 'GBP', 'EUR'];

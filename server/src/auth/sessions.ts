@@ -20,15 +20,32 @@ export async function createSession(db: Db, userId: string, client: Client): Pro
   return token;
 }
 
-/** The user behind a request's bearer header or session cookie, or null. Touches `last_used_at`. */
-export async function authenticate(db: Db, req: Request): Promise<User | null> {
+export type SessionEndReason = 'google_access_ended';
+
+/**
+ * The user behind a request's bearer header or session cookie, null when there is none, or why
+ * the server ended it. An ended session is told once and then removed. Touches `last_used_at`.
+ */
+export async function authenticate(
+  db: Db,
+  req: Request,
+): Promise<User | { ended: SessionEndReason } | null> {
   const token = tokenFrom(req);
   if (!token) return null;
-  const [row] = await db.query<{ user_id: string }>(
-    'update sessions set last_used_at = now() where token_hash = $1 returning user_id',
+  const [row] = await db.query<{ user_id: string; ended_reason: SessionEndReason | null }>(
+    'update sessions set last_used_at = now() where token_hash = $1 returning user_id, ended_reason',
     [hash(token)],
   );
-  return row ? getUser(db, row.user_id) : null;
+  if (!row) return null;
+  if (row.ended_reason) {
+    await deleteSession(db, token);
+    return { ended: row.ended_reason };
+  }
+  return getUser(db, row.user_id);
+}
+
+export async function endSessions(db: Db, userId: string, reason: SessionEndReason): Promise<void> {
+  await db.query('update sessions set ended_reason = $2 where user_id = $1', [userId, reason]);
 }
 
 export async function deleteSession(db: Db, token: string): Promise<void> {

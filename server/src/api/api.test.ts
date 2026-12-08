@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import type { Summary, Transaction } from '@webspend/shared';
 import { loadConfig } from '../config.ts';
 import { openDb } from '../db/index.ts';
+import { MailboxAccessEnded, type MailboxSource } from '../intake/mailbox.ts';
+import { pollAll } from '../intake/poller.ts';
 import { fixedSource } from '../rates/fixed.ts';
 import { storeRates } from '../rates/store.ts';
 import { buildApp } from './app.ts';
@@ -232,4 +234,32 @@ test('an inbox check is a no-op without a mailbox, so refresh never fails on it'
   const poll = await call('POST', '/api/intake/poll');
   assert.equal(poll.status, 200);
   assert.deepEqual(poll.body, { polled: false, added: 0 });
+});
+
+test('when Google access to the inbox ends, each session is told once and then signed out', async () => {
+  const { db, call } = await client();
+  const signIn = await call('POST', '/auth/dev', { email: 'dev@webspend.local' });
+  const userId = signIn.body.user.id;
+  await db.query(`insert into mailbox_tokens (user_id, refresh_token) values ($1, 'refresh')`, [
+    userId,
+  ]);
+  await db.query(
+    `update accounts set tracked = true, tracking_from = '2026-10-01T00:00:00Z' where user_id = $1`,
+    [userId],
+  );
+  const failingWith = (error: Error) => (): MailboxSource => ({
+    listMessageIds: () => Promise.reject(error),
+    fetchMessage: () => Promise.reject(error),
+  });
+
+  await pollAll(db, failingWith(new Error('google token refresh answered 503')), null);
+  assert.equal((await call('GET', '/api/me')).status, 200);
+
+  await pollAll(db, failingWith(new MailboxAccessEnded('invalid_grant')), null);
+  const ended = await call('GET', '/api/me');
+  assert.equal(ended.status, 401);
+  assert.equal(ended.body.error.code, 'google_access_ended');
+  assert.equal((await call('GET', '/api/me')).body.error.code, 'unauthenticated');
+  const tokens = await db.query('select 1 from mailbox_tokens where user_id = $1', [userId]);
+  assert.equal(tokens.length, 0);
 });

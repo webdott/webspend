@@ -49,6 +49,13 @@ export function buildApp({ db, config, rateSource, version = '0.1.0' }: AppDeps)
     if (c.req.path === '/api/intake/email') return next();
     const user = await authenticate(db, c.req.raw);
     if (!user) throw new HttpError(401, 'unauthenticated', 'sign in first');
+    if ('ended' in user) {
+      throw new HttpError(
+        401,
+        user.ended,
+        'Google access to your inbox ended. Sign in again to keep reading your alerts.',
+      );
+    }
     c.set('user', user);
     await next();
   });

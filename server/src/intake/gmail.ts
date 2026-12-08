@@ -5,7 +5,7 @@
 import type { Db } from '../db/index.ts';
 import { isoOrNull } from '../db/rows.ts';
 import { htmlToText } from './html.ts';
-import type { MailboxMessage, MailboxSource } from './mailbox.ts';
+import { MailboxAccessEnded, type MailboxMessage, type MailboxSource } from './mailbox.ts';
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -62,8 +62,11 @@ export class GmailSource implements MailboxSource {
     // a 401 gets one more try with a newly issued token.
     if (response.status === 401) response = await this.#fetch(path, await this.#accessToken(true));
     if (!response.ok) {
-      const reason = await googleErrorMessage(response);
-      throw new Error(`gmail ${path.split('?')[0]} answered ${response.status}: ${reason}`);
+      const body = await googleErrorBody(response);
+      const message = `gmail ${path.split('?')[0]} answered ${response.status}: ${body?.error?.message ?? 'no reason given'}`;
+      // The Gmail permission was unticked at sign-in, or taken away since.
+      if (response.status === 403 && lacksScope(body)) throw new MailboxAccessEnded(message);
+      throw new Error(message);
     }
     return response.json();
   }
@@ -115,9 +118,11 @@ export async function refreshAccessToken(
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
-    // 400 invalid_grant: access was removed or the grant expired, so only signing in again helps.
-    const hint = response.status === 400 ? ' (sign in to WebSpend with Google again)' : '';
-    throw new Error(`google token refresh answered ${response.status}${hint}`);
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    const message = `google token refresh answered ${response.status}: ${body?.error ?? 'no reason given'}`;
+    // invalid_grant: access was removed or the grant expired, so only signing in again helps.
+    if (body?.error === 'invalid_grant') throw new MailboxAccessEnded(message);
+    throw new Error(message);
   }
   const body = (await response.json()) as { access_token: string; expires_in: number };
   return {
@@ -166,7 +171,24 @@ function decodeBody(part: GmailPart): string {
   return Buffer.from(part.body?.data ?? '', 'base64url').toString('utf8');
 }
 
-async function googleErrorMessage(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-  return body?.error?.message ?? 'no reason given';
+type GoogleErrorBody = {
+  error?: {
+    message?: string;
+    errors?: { reason?: string }[];
+    details?: { reason?: string }[];
+  };
+};
+
+async function googleErrorBody(response: Response): Promise<GoogleErrorBody | null> {
+  return (await response.json().catch(() => null)) as GoogleErrorBody | null;
+}
+
+function lacksScope(body: GoogleErrorBody | null): boolean {
+  const reasons = [...(body?.error?.errors ?? []), ...(body?.error?.details ?? [])].map(
+    (entry) => entry.reason,
+  );
+  return (
+    reasons.includes('insufficientPermissions') ||
+    reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT')
+  );
 }

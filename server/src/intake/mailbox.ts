@@ -16,3 +16,6 @@ export interface MailboxSource {
   listMessageIds(opts: { senders: string[]; after: Date }): Promise<string[]>;
   fetchMessage(id: string): Promise<MailboxMessage>;
 }
+
+/** The mailbox refused for good: access was removed or expired, and only signing in again helps. */
+export class MailboxAccessEnded extends Error {}
